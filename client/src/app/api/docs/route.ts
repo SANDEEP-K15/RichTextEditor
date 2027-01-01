@@ -7,7 +7,7 @@ export async function GET() {
     const session = await getServerSession(authOptions)
 
     if (!session || !session.user) {
-        return NextResponse.json({ msg: "Unauthorized" }, { status: 411 })
+        return NextResponse.json({ msg: "Unauthorized" }, { status: 401 })
     }
     const listOfDocs = await prisma.document_Permissions.findMany({
         where: {
@@ -25,10 +25,6 @@ export async function GET() {
         ...entry.document,
         permission: entry.permission_level,
     }));
-
-    if (!documents) {
-        return NextResponse.json({ msg: "Nothing found" }, { status: 411 })
-    }
 
     return NextResponse.json({ list: documents }, { status: 200 });
 }

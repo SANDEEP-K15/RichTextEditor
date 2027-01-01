@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({
                 msg: "Error while parsing the body"
             },
-                { status: 411 }
+                { status: 400 }
             )
         }
         const { name, email, password } = parsedData.data
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
         if (existingUser) {
             return NextResponse.json({
                 msg: "User already exists"
-            }, { status: 411 })
+            }, { status: 409 })
         }
         await prisma.user.create({
             data: {
@@ -40,8 +40,7 @@ export async function POST(req: NextRequest) {
     } catch (error) {
         console.log(error);
         return NextResponse.json({
-            msg: "Error while signup",
-            error: error
+            msg: "Error while signup"
         },
             { status: 500 }
         )

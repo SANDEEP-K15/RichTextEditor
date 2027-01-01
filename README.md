@@ -205,7 +205,7 @@ sequenceDiagram
     SU->>SA: POST /api/signup
     SA->>DB: Check existing user
     alt User exists
-        SA-->>SU: 411 already exists
+        SA-->>SU: 409 already exists
     else New user
         SA->>SA: Hash password
         SA->>DB: Create user

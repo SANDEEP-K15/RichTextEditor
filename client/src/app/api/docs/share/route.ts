@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 export async function POST(req: NextRequest) {
     const session = await getServerSession(authOptions)
     if (!session || !session.user) {
-        return NextResponse.json({ msg: "Unauthorized" }, { status: 411 })
+        return NextResponse.json({ msg: "Unauthorized" }, { status: 401 })
     }
     const { doc_id, email, permission } = await req.json();
     try {
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
         })
 
         if (isPermitted?.permission_level != "OWNER") {
-            return NextResponse.json({ msg: "You are no the owner" }, { status: 411 })
+            return NextResponse.json({ msg: "You are not the owner" }, { status: 403 })
         }
 
         const existingUser = await prisma.user.findUnique({
@@ -36,6 +36,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ msg: "Doc shared successfully" }, { status: 200 })
     } catch (error) {
         console.log(error);
-        return NextResponse.json({ msg: "Error while sharing" }, { status: 411 })
+        return NextResponse.json({ msg: "Error while sharing" }, { status: 500 })
     }
 }
