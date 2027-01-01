@@ -31,9 +31,12 @@ async function saveDocumentState(doc_id: string, ydoc: Y.Doc) {
     }
 }
 
+const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3000";
+const PORT = Number(process.env.PORT) || 8080;
+
 const app = express()
 app.use(cors({
-    origin: "http://localhost:3000",
+    origin: CLIENT_URL,
     credentials: true,
 }))
 
@@ -41,7 +44,7 @@ const httpServer = http.createServer(app)
 
 const io = new Server(httpServer, {
     cors: {
-        origin: "http://localhost:3000",
+        origin: CLIENT_URL,
         methods: ["GET", "POST"],
         credentials: true,
     }
@@ -122,6 +125,6 @@ setInterval(async () => {
     console.log(`Periodic save completed for ${activeDocuments.size} documents`)
 }, 12000)
 
-httpServer.listen(8080, () => {
-    console.log(`WebSocket server is running at http://localhost:8080`);
+httpServer.listen(PORT, () => {
+    console.log(`WebSocket server is running on port ${PORT}`);
 });
