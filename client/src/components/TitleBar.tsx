@@ -26,6 +26,7 @@ export default function TitleBar({
     setPermission,
     onStartCollaboration,
     onStopCollaboration,
+    onSaveLive,
     isCollaborating,
     connectionStatus
 }: {
@@ -37,6 +38,7 @@ export default function TitleBar({
     setPermission: (value: "OWNER" | "EDITOR" | "VIEWER") => void
     onStartCollaboration: (docId: string) => void
     onStopCollaboration: () => Promise<void>
+    onSaveLive: () => Promise<void>
     isCollaborating: boolean
     connectionStatus: 'disconnected' | 'connecting' | 'connected'
 }) {
@@ -100,17 +102,17 @@ export default function TitleBar({
             alert("Viewers cannot collaborate. You need Editor or Owner permissions.")
             return
         }
+        if (isCollaborating) {
+            await onStopCollaboration()
+            return
+        }
         const docId = await saveHandler()
         if (!docId) {
             alert("Could not save the document. Please try again.")
             return
         }
         try {
-            if (isCollaborating) {
-                onStopCollaboration()
-            } else {
-                onStartCollaboration(docId)
-            }
+            onStartCollaboration(docId)
         } catch (error) {
             console.error("Error toggling collaboration:", error)
             alert("Failed to toggle collaboration. Please try again.")
@@ -223,7 +225,7 @@ export default function TitleBar({
                 <Button
                     size="sm"
                     className="h-8 px-4 text-sm font-medium"
-                    onClick={() => saveHandler()}
+                    onClick={() => isCollaborating ? onSaveLive() : saveHandler()}
                 >
                     Save
                 </Button>

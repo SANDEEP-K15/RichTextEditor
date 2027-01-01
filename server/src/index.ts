@@ -12,7 +12,9 @@ if (!process.env.NEXTAUTH_SECRET) {
     throw new Error("NEXTAUTH_SECRET is required and must match the client's");
 }
 
-async function saveDocumentState(doc_id: string, ydoc: any) {
+type LiveDocument = Y.Doc & { name: string };
+
+async function saveDocumentState(doc_id: string, ydoc: Y.Doc) {
     try {
         const YDocState = Buffer.from(Y.encodeStateAsUpdate(ydoc))
         await prisma.document.update({
@@ -26,22 +28,6 @@ async function saveDocumentState(doc_id: string, ydoc: any) {
         })
     } catch (error) {
         console.error(`Failed to save document ${doc_id}:`, error)
-    }
-}
-
-async function loadDocumentState(docId: string, ydoc: any) {
-    try {
-        const document = await prisma.document.findUnique({
-            where: { id: docId },
-            select: { yjs_state: true }
-        })
-
-        if (document?.yjs_state) {
-            Y.applyUpdate(ydoc, new Uint8Array(document.yjs_state))
-            console.log(`Loaded existing state for document ${docId}`)
-        }
-    } catch (error) {
-        console.error(`Failed to load document ${docId}:`, error)
     }
 }
 
@@ -62,6 +48,8 @@ const io = new Server(httpServer, {
 })
 
 const saveTimeouts = new Map<string, NodeJS.Timeout>();
+// States read during the access check, waiting for their document to open
+const savedStates = new Map<string, Uint8Array>();
 
 const ROOM_PREFIX = "/yjs|";
 
@@ -73,7 +61,16 @@ io.on("new_namespace", (namespace) => {
 
     namespace.use(async (socket, next) => {
         try {
-            if (await canJoin(docId, socket.handshake.auth.token)) return next();
+            if (await canJoin(docId, socket.handshake.auth.token)) {
+                if (!ysocketio.documents.has(docId)) {
+                    const saved = await prisma.document.findUnique({
+                        where: { id: docId },
+                        select: { yjs_state: true }
+                    });
+                    if (saved?.yjs_state) savedStates.set(docId, new Uint8Array(saved.yjs_state));
+                }
+                return next();
+            }
         } catch (error) {
             console.error(`Access check failed for document ${docId}:`, error);
         }
@@ -86,29 +83,34 @@ const ysocketio = new YSocketIO(io);
 ysocketio.initialize();
 
 
-ysocketio.on('document-loaded', async (docName: string, ydoc: Y.Doc) => {
-    console.log(`Document created: ${docName}`)
-    await loadDocumentState(docName, ydoc)
-});
-
-ysocketio.on('document-destroy', async (docName: string, ydoc: Y.Doc) => {
-    console.log(`Document destroyed: ${docName}`)
-    await saveDocumentState(docName, ydoc)
-});
-
-ysocketio.on('document-update', async (docName: string, ydoc: Y.Doc, update: Uint8Array) => {
-    if (saveTimeouts.has(docName)) {
-        clearTimeout(saveTimeouts.get(docName))
+// Runs before the first client syncs, so nobody ever sees a half-loaded document
+ysocketio.on('document-loaded', (ydoc: LiveDocument) => {
+    const state = savedStates.get(ydoc.name)
+    savedStates.delete(ydoc.name)
+    if (state) {
+        Y.applyUpdate(ydoc, state)
+        console.log(`Loaded existing state for document ${ydoc.name}`)
     }
-
-    const timeout = setTimeout(async () => {
-        await saveDocumentState(docName, ydoc)
-        saveTimeouts.delete(docName)
-    }, 5000)
-
-    saveTimeouts.set(docName, timeout)
 });
 
+ysocketio.on('document-update', (ydoc: LiveDocument) => {
+    clearTimeout(saveTimeouts.get(ydoc.name))
+    saveTimeouts.set(ydoc.name, setTimeout(() => {
+        saveTimeouts.delete(ydoc.name)
+        saveDocumentState(ydoc.name, ydoc)
+    }, 5000))
+});
+
+ysocketio.on('all-document-connections-closed', async (ydoc: LiveDocument) => {
+    clearTimeout(saveTimeouts.get(ydoc.name))
+    saveTimeouts.delete(ydoc.name)
+    await saveDocumentState(ydoc.name, ydoc)
+
+    // Unload it, unless someone joined again while it was saving
+    if (io.of(ROOM_PREFIX + ydoc.name).sockets.size === 0) {
+        await ydoc.destroy()
+    }
+});
 
 setInterval(async () => {
     const activeDocuments = ysocketio.documents

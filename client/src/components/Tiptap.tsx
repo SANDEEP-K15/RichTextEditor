@@ -35,7 +35,8 @@ const Tiptap = () => {
       const resp = await axios.post('/api/docs/save', {
         id: docIdRef.current,
         title,
-        content: editor.getHTML()
+        content: editor.getHTML(),
+        live: true
       }, {
         withCredentials: true
       })
@@ -157,7 +158,7 @@ const Tiptap = () => {
         }),
       ] : []),
     ],
-    content: content,
+    content: isCollaborating ? undefined : content,
     editorProps: {
       attributes: {
         class: "prose prose-lg max-w-none min-h-[600px] p-8 focus:outline-none bg-white rounded-lg border border-gray-200 shadow-sm",
@@ -171,41 +172,30 @@ const Tiptap = () => {
     },
 
     onCreate: ({ editor }) => {
-      if (collaborationRef.current) {
-
-        if (content && content !== '<p></p>') {
-
-          setTimeout(() => {
-            editor.commands.setContent(content)
-          }, 100)
-        }
-      } else if (!collaborationRef.current && content) {
+      if (!collaborationRef.current && content) {
         editor.commands.setContent(content)
       }
     },
   }, [ydoc, provider, isCollaborating])
 
 
+  // Insert the saved content only when the live document is still empty.
+  // Waiting for the first sync stops a second person's copy being added on top.
   useEffect(() => {
-    if (editor && isCollaborating && ydoc && provider && content) {
+    if (!editor || !ydoc || !provider || !content) return
 
-      const handleConnect = () => {
-        if (content && content !== '<p></p>' && content.trim() !== '') {
-          editor.commands.setContent(content)
-        }
-      }
-
-      if (connectionStatus === 'connected') {
-        handleConnect()
-      } else {
-        provider.on('connect', handleConnect)
-      }
-
-      return () => {
-        provider?.off('connect', handleConnect)
+    const handleSync = (synced: boolean) => {
+      if (synced && ydoc.getXmlFragment('default').length === 0) {
+        editor.commands.setContent(content)
       }
     }
-  }, [editor, isCollaborating, ydoc, provider, connectionStatus])
+
+    handleSync(provider.synced)
+    provider.on('sync', handleSync)
+    return () => {
+      provider.off('sync', handleSync)
+    }
+  }, [editor, ydoc, provider])
 
 
   useEffect(() => {
@@ -261,6 +251,7 @@ const Tiptap = () => {
             setContent={setContent}
             onStartCollaboration={startCollaboration}
             onStopCollaboration={stopCollaboration}
+            onSaveLive={saveCollaborativeDocument}
             isCollaborating={isCollaborating}
             connectionStatus={connectionStatus}
           />

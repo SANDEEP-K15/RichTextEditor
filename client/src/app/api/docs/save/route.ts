@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
     }
 
-    const { id, title, content } = await req.json()
+    const { id, title, content, live } = await req.json()
 
     try {
         if (!id) {
@@ -36,7 +36,8 @@ export async function POST(req: NextRequest) {
 
             const resp = await prisma.document.update({
                 where: { id },
-                data: { title, content }
+                // Edits made outside a live session make the saved live state out of date
+                data: { title, content, ...(!live && { yjs_state: null }) }
             })
             return NextResponse.json({ message: "Document updated successfully", doc: resp })
         }
