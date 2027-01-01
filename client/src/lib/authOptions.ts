@@ -1,9 +1,10 @@
+import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { signinSchema } from "./types";
 
-export const authOptions = {
+export const authOptions: NextAuthOptions = {
     providers: [
         CredentialsProvider({
             name: "Email",
@@ -11,7 +12,7 @@ export const authOptions = {
                 email: { label: "Email", type: "text", placeholder: "jsmith@mail.com" },
                 password: { label: "Password", type: "password" }
             },
-            async authorize(credentials, req) {
+            async authorize(credentials) {
                 const parsedObj = signinSchema.safeParse(credentials);
                 if (!parsedObj.success) {
                     throw new Error("error parsing the data")
@@ -45,9 +46,11 @@ export const authOptions = {
     ],
     secret: process.env.NEXTAUTH_SECRET,
     callbacks: {
-        async session({ token, session }: any) {
-            session.user.id = token.sub,
-                session.user.email = token.email
+        async session({ token, session }) {
+            if (session.user) {
+                session.user.id = token.sub ?? ""
+                session.user.email = token.email ?? ""
+            }
             return session
         }
     },
