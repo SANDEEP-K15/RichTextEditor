@@ -11,6 +11,13 @@ import axios from "axios"
 import ShareModal from "./ShareModal"
 import * as Y from 'yjs'
 
+interface DocumentEntry {
+    id: string
+    title: string
+    content: string
+    permission: 'OWNER' | 'EDITOR' | 'VIEWER'
+}
+
 export default function TitleBar({
     content,
     title,
@@ -36,9 +43,7 @@ export default function TitleBar({
     isCollaborating: boolean
     connectionStatus: 'disconnected' | 'connecting' | 'connected'
 }) {
-    const [documents, setDocuments] = useState<
-        { title: string; content: string; permission: 'OWNER' | 'EDITOR' | 'VIEWER' }[]
-    >([])
+    const [documents, setDocuments] = useState<DocumentEntry[]>([])
 
     const [searchQuery, setSearchQuery] = useState("")
     const [currDoc, setCurrDoc] = useState<{ id: string; content: string, title: string }>()
@@ -74,7 +79,7 @@ export default function TitleBar({
     }
 
 
-    async function clickeHandler(doc: any) {
+    async function clickeHandler(doc: DocumentEntry) {
         setContent(doc.content)
         setTitle(doc.title)
         setCurrDoc(doc)

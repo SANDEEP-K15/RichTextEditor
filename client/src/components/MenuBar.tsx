@@ -10,12 +10,10 @@ import {
   Italic,
   List,
   ListOrdered,
-  Save,
   Strikethrough,
 } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle"
 import { Editor } from "@tiptap/react";
-import axios from "axios"
 
 export default function MenuBar({ editor}: { editor: Editor | null}) {
   if (!editor) {

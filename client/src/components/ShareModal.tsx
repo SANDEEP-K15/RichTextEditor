@@ -20,7 +20,7 @@ export default function ShareModal({ permission, setPermission, doc_id, saved }:
         console.log("Shared with:", { email, permission })
         if (saved) {
             console.log("inside");            
-            const resp = await axios.post('api/docs/share', {
+            await axios.post('api/docs/share', {
                 doc_id:doc_id, email, permission
             }, { withCredentials: true })
         }

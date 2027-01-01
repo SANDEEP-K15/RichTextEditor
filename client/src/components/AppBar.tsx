@@ -18,7 +18,7 @@ export default function AppBar() {
                     <AvatarImage src="/profile.png" alt="Profile" />
                     <AvatarFallback>U</AvatarFallback>
                 </Avatar>
-                <Button variant="outline" size="sm" onClick={session.data?.user ? signOut : signIn}>
+                <Button variant="outline" size="sm" onClick={() => session.data?.user ? signOut() : signIn()}>
                     {session.data?.user ? "Logout" : "SignIn"}
                 </Button>
             </div>

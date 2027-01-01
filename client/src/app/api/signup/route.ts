@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { signupSchema } from "@/lib/types";
 
 
-export async function POST(req: NextRequest, res: NextResponse) {
+export async function POST(req: NextRequest) {
     const body = await req.json()
     try {
         const parsedData = signupSchema.safeParse(body);
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, res: NextResponse) {
                 msg: "User already exists"
             }, { status: 411 })
         }
-        const user = await prisma.user.create({
+        await prisma.user.create({
             data: {
                 email,
                 password: hashedPassword,

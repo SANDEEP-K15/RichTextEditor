@@ -69,11 +69,11 @@ const Tiptap = () => {
       },
     )
 
-    socketProvider.on('status', (event: any) => {
+    socketProvider.on('status', (event: { status: 'disconnected' | 'connecting' | 'connected' }) => {
       setConnectionStatus(event.status)
     })
 
-    socketProvider.on('connection-error', (error: any) => {
+    socketProvider.on('connection-error', (error: Error) => {
       console.error('Collaboration connection error:', error)
       setConnectionStatus('disconnected')
     })
@@ -124,7 +124,7 @@ const Tiptap = () => {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        history: !isCollaborating,
+        history: isCollaborating ? false : undefined,
         bulletList: {
           HTMLAttributes: {
             class: "list-disc ml-6 my-2",
