@@ -44,7 +44,6 @@ export default function TitleBar({
 
     const [searchQuery, setSearchQuery] = useState("")
     const [currDoc, setCurrDoc] = useState<{ id: string; content: string, title: string }>()
-    const [saved, setSaved] = useState(false)
 
     useEffect(() => {
         async function fetchDocs() {
@@ -86,7 +85,6 @@ export default function TitleBar({
     async function saveHandler() {
         try {
             const resp = await axios.post("/api/docs/save", { id: currDoc?.id, title, content }, { withCredentials: true });
-            setSaved(true)
             setCurrDoc(resp.data.doc)
             return resp.data.doc.id as string
             console.log("Saved successfully:", resp.data);
@@ -218,7 +216,7 @@ export default function TitleBar({
 
             {/* Right Section - Actions */}
             <div className="flex items-center gap-2">
-                <ShareModal permission={permission} setPermission={setPermission} doc_id={currDoc?.id||""} saved={saved} />
+                <ShareModal key={currDoc?.id} doc_id={currDoc?.id || ""} />
                 <Button
                     size="sm"
                     className="h-8 px-4 text-sm font-medium"

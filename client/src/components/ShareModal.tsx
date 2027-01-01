@@ -8,25 +8,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useState } from "react"
 import axios from "axios"
 
-export default function ShareModal({ permission, setPermission, doc_id, saved }: {
-    saved: boolean,
-    permission: string,
-    doc_id: string,
-    setPermission: (value: "OWNER" | "EDITOR" | "VIEWER") => void
-}) {
+export default function ShareModal({ doc_id }: { doc_id: string }) {
     const [email, setEmail] = useState("")
+    const [permission, setPermission] = useState("VIEWER")
+    const [message, setMessage] = useState("")
 
     const handleShare = async () => {
-        console.log("Shared with:", { email, permission })
-        if (saved) {
-            console.log("inside");            
-            await axios.post('api/docs/share', {
-                doc_id:doc_id, email, permission
-            }, { withCredentials: true })
+        if (!doc_id) {
+            setMessage("Save the document before sharing it.")
+            return
         }
-        else{
-            console.log("Save first");
-            return;            
+        try {
+            await axios.post('/api/docs/share', { doc_id, email, permission }, { withCredentials: true })
+            setMessage(`Shared with ${email}.`)
+        } catch (error) {
+            console.error("Error sharing document:", error)
+            setMessage("Could not share the document. Only owners can share, and only once per person.")
         }
     }
 
@@ -72,6 +69,8 @@ export default function ShareModal({ permission, setPermission, doc_id, saved }:
                         </Select>
                     </div>
                 </div>
+
+                {message && <p role="status" className="text-sm text-gray-600">{message}</p>}
 
                 <DialogFooter className="mt-2">
                     <DialogClose asChild>
