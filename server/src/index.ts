@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import http from "http";
 import { Server } from "socket.io";
@@ -5,6 +6,11 @@ import cors from "cors";
 import { YSocketIO } from "y-socket.io/dist/server";
 import { prisma } from "./lib/prisma"
 import * as Y from "yjs";
+import { canJoin } from "./auth";
+
+if (!process.env.NEXTAUTH_SECRET) {
+    throw new Error("NEXTAUTH_SECRET is required and must match the client's");
+}
 
 async function saveDocumentState(doc_id: string, ydoc: any) {
     try {
@@ -57,42 +63,25 @@ const io = new Server(httpServer, {
 
 const saveTimeouts = new Map<string, NodeJS.Timeout>();
 
-const ysocketio = new YSocketIO(io, {
-    authenticate: async (handshake: { [key: string]: any }) => {
-        const doc_id = handshake.query?.doc_id;
-        const email = handshake.query?.email;
-        if (!doc_id) {
-            console.log("No document ID provided in handshake");
-            return false;
+const ROOM_PREFIX = "/yjs|";
+
+// Check access to the document actually being opened, which is named by the
+// namespace. Query values are not trusted because the browser can set anything.
+io.on("new_namespace", (namespace) => {
+    if (!namespace.name.startsWith(ROOM_PREFIX)) return;
+    const docId = namespace.name.slice(ROOM_PREFIX.length);
+
+    namespace.use(async (socket, next) => {
+        try {
+            if (await canJoin(docId, socket.handshake.auth.token)) return next();
+        } catch (error) {
+            console.error(`Access check failed for document ${docId}:`, error);
         }
-
-        console.log(email);
-
-
-        if (!email) {
-            console.log("No valid session token.");
-            return false;
-        }
-
-        const permission = await prisma.document_Permissions.findFirst({
-            where: {
-                document_id: doc_id,
-                OR: [
-                    { email: email },
-                    { user: { email: email } }
-                ]
-            }
-        })
-
-        if (!permission) {
-            console.log(`Access denied for document ${doc_id}`);
-            return false;
-        }
-
-        console.log(`User ${email} authorized for document ${doc_id}`);
-        return true
-    }
+        next(new Error("Unauthorized"));
+    });
 });
+
+const ysocketio = new YSocketIO(io);
 
 ysocketio.initialize();
 
@@ -130,27 +119,6 @@ setInterval(async () => {
     }
     console.log(`Periodic save completed for ${activeDocuments.size} documents`)
 }, 12000)
-
-io.on('connection', (socket) => {
-    const doc_id = socket.handshake.query.doc_id;
-    const user_email = socket.handshake.auth?.email || 'Anonymous'
-
-    if (!doc_id) {
-        socket.emit('error', { msg: "Document ID is required" })
-        socket.disconnect()
-        return
-    }
-
-    console.log(`User ${user_email} connected to document: ${doc_id}`)
-
-    socket.on('disconnect', (reason) => {
-        console.log(`User ${user_email} disconnected from document ${doc_id}: ${reason}`)
-    })
-
-    socket.on('connect_error', (error) => {
-        console.error(`Connection error for document ${doc_id}:`, error)
-    })
-})
 
 httpServer.listen(8080, () => {
     console.log(`WebSocket server is running at http://localhost:8080`);

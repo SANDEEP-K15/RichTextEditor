@@ -16,6 +16,7 @@
     "@prisma/client": "^6.11.0",
     "cookie": "^1.0.2",
     "cors": "^2.8.5",
+    "dotenv": "^18.0.10",
     "express": "^5.1.0",
     "next-auth": "^4.24.11",
     "patch-package": "^8.0.0",

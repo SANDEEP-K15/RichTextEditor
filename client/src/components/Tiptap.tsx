@@ -63,9 +63,11 @@ const Tiptap = () => {
         autoConnect: true,
       },
       {
-        query: {
-          doc_id,
-          email: session.data?.user?.email
+        // Called on every connection, so reconnecting gets a fresh token
+        auth: (callback) => {
+          axios.get('/api/collab-token')
+            .then(({ data }) => callback({ token: data.token }))
+            .catch(() => callback({}))
         }
       },
     )
