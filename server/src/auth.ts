@@ -16,6 +16,7 @@ export async function verifyToken(token: unknown): Promise<string | null> {
     }
 }
 
+/** Only owners and editors may join, because anyone connected can send edits. */
 export async function canJoin(documentId: string, token: unknown): Promise<boolean> {
     const email = await verifyToken(token);
     if (!email) return false;
@@ -26,5 +27,5 @@ export async function canJoin(documentId: string, token: unknown): Promise<boole
             OR: [{ email }, { user: { email } }]
         }
     });
-    return entry !== null;
+    return entry?.permission_level === "OWNER" || entry?.permission_level === "EDITOR";
 }
