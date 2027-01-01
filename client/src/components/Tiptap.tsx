@@ -24,6 +24,7 @@ const Tiptap = () => {
   const [isCollaborating, setIsCollaborating] = useState(false)
   const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected')
   const collaborationRef = useRef(false)
+  const docIdRef = useRef<string | null>(null)
   const session = useSession()
 
   async function saveCollaborativeDocument() {
@@ -32,9 +33,9 @@ const Tiptap = () => {
     }
     try {
       const resp = await axios.post('/api/docs/save', {
+        id: docIdRef.current,
         title,
-        content: editor.getHTML(),
-        permission
+        content: editor.getHTML()
       }, {
         withCredentials: true
       })
@@ -92,6 +93,7 @@ const Tiptap = () => {
     setProvider(socketProvider)
     setIsCollaborating(true)
     collaborationRef.current = true
+    docIdRef.current = doc_id
     setConnectionStatus('connecting')
     setContent(currentContent)
   }
@@ -259,7 +261,6 @@ const Tiptap = () => {
             onStopCollaboration={stopCollaboration}
             isCollaborating={isCollaborating}
             connectionStatus={connectionStatus}
-            yjs_state={ydoc}
           />
         </div>
 

@@ -9,7 +9,6 @@ import {
 import { useEffect, useState } from "react"
 import axios from "axios"
 import ShareModal from "./ShareModal"
-import * as Y from 'yjs'
 
 interface DocumentEntry {
     id: string
@@ -22,7 +21,6 @@ export default function TitleBar({
     content,
     title,
     permission,
-    yjs_state,
     setTitle,
     setContent,
     setPermission,
@@ -34,7 +32,6 @@ export default function TitleBar({
     content: string
     title: string
     permission: string
-    yjs_state: Y.Doc|null
     setTitle: (value: string) => void
     setContent: (value: string) => void
     setPermission: (value: "OWNER" | "EDITOR" | "VIEWER") => void
@@ -88,9 +85,10 @@ export default function TitleBar({
 
     async function saveHandler() {
         try {
-            const resp = await axios.post("/api/docs/save", { title, content, permission, yjs_state }, { withCredentials: true });
+            const resp = await axios.post("/api/docs/save", { id: currDoc?.id, title, content }, { withCredentials: true });
             setSaved(true)
             setCurrDoc(resp.data.doc)
+            return resp.data.doc.id as string
             console.log("Saved successfully:", resp.data);
         } catch (error) {
             console.error("Error saving:", error);
@@ -98,16 +96,20 @@ export default function TitleBar({
     }
 
     async function collabHandler() {
-        await saveHandler()
         if (permission === "VIEWER") {
             alert("Viewers cannot collaborate. You need Editor or Owner permissions.")
+            return
+        }
+        const docId = await saveHandler()
+        if (!docId) {
+            alert("Could not save the document. Please try again.")
             return
         }
         try {
             if (isCollaborating) {
                 onStopCollaboration()
             } else {
-                onStartCollaboration(currDoc?.id||"")
+                onStartCollaboration(docId)
             }
         } catch (error) {
             console.error("Error toggling collaboration:", error)
@@ -140,6 +142,8 @@ export default function TitleBar({
                                     onClick={() => {
                                         setContent("")
                                         setTitle("")
+                                        setCurrDoc(undefined)
+                                        setPermission("OWNER")
                                     }}
                                 >
                                     <Plus className="h-4 w-4 mr-2" />
