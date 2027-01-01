@@ -151,13 +151,13 @@ flowchart TB
 
 - Permission levels: `OWNER`, `EDITOR`, `VIEWER`.
 - Only authorized users can access document data.
-- Collaboration join is allowed only for users with permission entry for the document.
+- Only `OWNER` and `EDITOR` can save or join live editing.
 
 ### Realtime Collaboration
 
 - Multiple users can edit the same document concurrently.
-- Client joins realtime room using `doc_id` and user email.
-- Collaboration server authenticates join request using DB permission lookup.
+- Client joins the realtime room for a document with a short-lived signed token.
+- Collaboration server verifies the token, then looks up the user's permission for that document.
 - Yjs updates are synchronized to connected participants.
 
 ### Persistence
@@ -297,7 +297,8 @@ sequenceDiagram
     participant W as Collab Server
     participant D as PostgreSQL
 
-    E->>W: Socket connect(doc_id, email)
+    E->>W: Socket connect(room, signed token)
+    W->>W: Verify token
     W->>D: Check document_permissions
     alt Unauthorized
         W-->>E: Reject connection
@@ -373,6 +374,8 @@ erDiagram
   - Creates or updates a document.
 - `POST /api/docs/share`
   - Owner grants permission to another email.
+- `GET /api/collab-token`
+  - Returns a 60-second token for joining a live session.
 
 ---
 
@@ -398,13 +401,14 @@ erDiagram
 
 ### Environment Variables
 
-Set in `client/.env` and `server/.env` as needed:
+Copy the examples, then fill in the values:
 
-```env
-DATABASE_URL=postgresql://<user>:<password>@<host>/<db>?sslmode=require
-NEXTAUTH_SECRET=<strong-secret>
-NEXTAUTH_URL=http://localhost:3000
+```bash
+cp client/.env.example client/.env
+cp server/.env.example server/.env
 ```
+
+`DATABASE_URL` and `NEXTAUTH_SECRET` must be the same in both files.
 
 ---
 
@@ -415,6 +419,12 @@ NEXTAUTH_URL=http://localhost:3000
 ```bash
 cd client && npm install
 cd ../server && npm install
+```
+
+### Create the database tables
+
+```bash
+cd client && npx prisma migrate deploy
 ```
 
 ### Build
@@ -434,6 +444,13 @@ npm run dev
 # terminal 2
 cd server
 npm run dev
+```
+
+### Tests
+
+```bash
+cd client && npm test
+cd ../server && npm test
 ```
 
 - Client URL: `http://localhost:3000`
