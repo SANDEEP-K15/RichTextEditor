@@ -36,7 +36,7 @@ export default function TitleBar({
     setContent: (value: string) => void
     setPermission: (value: "OWNER" | "EDITOR" | "VIEWER") => void
     onStartCollaboration: (docId: string) => void
-    onStopCollaboration: () => void
+    onStopCollaboration: () => Promise<void>
     isCollaborating: boolean
     connectionStatus: 'disconnected' | 'connecting' | 'connected'
 }) {
@@ -76,6 +76,8 @@ export default function TitleBar({
 
 
     async function clickeHandler(doc: DocumentEntry) {
+        // Otherwise the live session would keep saving under the newly opened document's title
+        if (isCollaborating) await onStopCollaboration()
         setContent(doc.content)
         setTitle(doc.title)
         setCurrDoc(doc)
@@ -137,7 +139,8 @@ export default function TitleBar({
                                 <Button
                                     size="sm"
                                     className="h-8 px-3 w-full justify-center"
-                                    onClick={() => {
+                                    onClick={async () => {
+                                        if (isCollaborating) await onStopCollaboration()
                                         setContent("")
                                         setTitle("")
                                         setCurrDoc(undefined)
